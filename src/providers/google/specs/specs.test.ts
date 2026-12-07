@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ProviderManifest } from '#connectivity';
+import { createHttpConnector } from '#connectivity/transports';
 import { calendar, contacts, docs, drive, gmail, googleTasks, sheets } from '../index.ts';
 import { manifestOf } from '#providers/index.ts';
 
@@ -330,5 +331,44 @@ describe('verification', () => {
 
     const justified = [...(await justifiedScopes())];
     expect(justified.filter((scope) => !requested.has(scope))).toEqual([]);
+  });
+});
+
+/**
+ * A body declared as an object with no properties is offered as one optional
+ * `body` input that is the whole request body. `spreadsheets.values.clear` is
+ * the vendored case: its `ClearValuesRequest` declares nothing. Keyed by its
+ * input name it reached the API as `{"body":{}}`, which it refuses as an
+ * unknown field, so an agent that filled in the input it was shown failed and
+ * one that left it out succeeded.
+ */
+describe('a body declaring no properties is sent as itself', () => {
+  test('spreadsheets.values.clear sends {} rather than {"body":{}}', async () => {
+    const manifest = manifestOf(sheets);
+    const connector = manifest.connector as { base_url: string; openapi: string };
+    let sent: Request | undefined;
+
+    const http = createHttpConnector({
+      baseUrl: connector.base_url,
+      openapi: connector.openapi,
+      fetch: (async (request: Request) => {
+        sent = request;
+        return new Response('{}');
+      }) as unknown as typeof fetch,
+    });
+    const clear = (await http.discover({ manifest })).find(
+      (capability) => capability.name === 'spreadsheets.values.clear',
+    )!;
+
+    await http.invoke(clear, { spreadsheetId: 'sheet-1', range: 'A1:B2', body: {} }, {
+      manifest,
+      provider: { signal: new AbortController().signal },
+      async authorize(request: Request) {
+        return request;
+      },
+    } as never);
+
+    expect(sent!.method).toBe('POST');
+    expect(await sent!.text()).toBe('{}');
   });
 });
