@@ -39,8 +39,8 @@ export async function authLogin(flags: AuthFlags = {}): Promise<void> {
     page: (outcome) =>
       completionPage(
         outcome.ok
-          ? { label: 'Lanes', heading: 'Signed in', detail: outcome.detail, ok: true }
-          : { label: 'Lanes', heading: 'That did not work', detail: outcome.detail, ok: false },
+          ? { heading: 'Signed in', detail: outcome.detail, ok: true }
+          : { heading: 'That did not work', detail: outcome.detail, ok: false },
       ),
     onUrl: (url) => opened.push(url),
     open: async (url) => {
