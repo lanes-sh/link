@@ -512,6 +512,82 @@ describe('a body is encoded the way the document declares', () => {
   });
 });
 
+describe('a body with no named properties is sent whole', () => {
+  // A body the generator cannot flatten into named arguments — an array, or an
+  // object that only declares `additionalProperties` — becomes one input that
+  // *is* the body. Keyed by its name it went out as `{"body": [...]}`, which an
+  // API expecting `[...]` refuses, or worse, accepts and stores.
+  const json = (schema: unknown) => ({
+    required: true,
+    content: { 'application/json': { schema } },
+  });
+  const WHOLE = {
+    openapi: '3.0.3',
+    info: { title: 'Acme', version: '1.0.0' },
+    servers: [{ url: 'https://api.acme.test/v1' }],
+    paths: {
+      '/tags': {
+        put: {
+          operationId: 'setTags',
+          requestBody: json({ type: 'array', items: { type: 'string' } }),
+          responses: { '200': { description: 'ok' } },
+        },
+      },
+      '/labels': {
+        put: {
+          operationId: 'setLabels',
+          requestBody: json({ type: 'object', additionalProperties: { type: 'string' } }),
+          responses: { '200': { description: 'ok' } },
+        },
+      },
+    },
+  };
+
+  async function wholeConnector(record: { request?: Request }) {
+    const root = await mkdtemp(join(tmpdir(), 'lanes-link-openapi-'));
+    roots.push(root);
+    const path = join(root, 'whole.json');
+    await writeFile(path, JSON.stringify(WHOLE));
+    return createHttpConnector({
+      baseUrl: 'https://api.acme.test/v1',
+      openapi: path,
+      fetch: (async (request: Request) => {
+        record.request = request;
+        return new Response('{}', { status: 200 });
+      }) as unknown as typeof fetch,
+    });
+  }
+
+  async function send(name: string, args: Record<string, unknown>) {
+    const record: { request?: Request } = {};
+    const connector = await wholeConnector(record);
+    const capability = (await connector.discover(CONTEXT)).find((c) => c.name === name)!;
+    await connector.invoke(capability, args, contextWith(record));
+    return record.request!;
+  }
+
+  test('an array body is the array, not an object holding it', async () => {
+    const request = await send('setTags', { body: ['red', 'green'] });
+
+    expect(request.headers.get('content-type')).toBe('application/json');
+    expect(await request.json()).toEqual(['red', 'green']);
+  });
+
+  test('an open-ended object body is the object itself', async () => {
+    const request = await send('setLabels', { body: { colour: 'red' } });
+
+    expect(await request.json()).toEqual({ colour: 'red' });
+  });
+
+  test('an empty array is still a body', async () => {
+    // The named-property path treats "no arguments" as "no body". A whole body
+    // that was supplied is a body however little it holds.
+    const request = await send('setTags', { body: [] });
+
+    expect(await request.json()).toEqual([]);
+  });
+});
+
 describe('headers declared on the connector', () => {
   // Nothing else in this program sets a `User-Agent`, so every install looks
   // identical to a host that rate-limits by client. A service that asks callers

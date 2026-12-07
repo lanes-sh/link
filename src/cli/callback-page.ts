@@ -30,10 +30,13 @@
 import { escapeHtml, FONTS, FOOTER, pageCsp, PAGE_HEADERS, TOKENS } from './brand.ts';
 
 export interface CallbackPage {
-  /** The focal line, set in Lora. A provider name, or the outcome itself. */
+  /** The focal line, set in Lora: what happened, and to what. */
   readonly heading: string;
-  /** The small line above it — "Connected" over the name of what was. */
-  readonly label?: string;
+  /**
+   * The tab's title, when the heading does not lead with the outcome:
+   * "Connected" for a heading of "Google Drive connected".
+   */
+  readonly title?: string;
   /** What the reader should do next. */
   readonly detail: string;
   readonly ok: boolean;
@@ -41,21 +44,33 @@ export interface CallbackPage {
 
 /**
  * The card, centred. Everything else is `brand.ts`.
+ *
+ * Every Lanes sign-in page reads the same way down the card: a mark, a heading,
+ * a line of what to do next, and the shared footer underneath. There used to be
+ * a small "Lanes" or "Connected" line between the mark and the heading; the
+ * heading now carries the whole outcome on its own. The API, desktop app and
+ * web cards have the same anatomy.
+ *
+ * The card has a 360px floor and centres what it holds. Three short lines in a
+ * 460px card came out about 220px tall, a 2:1 strip that read as off balance;
+ * the floor makes every page here roughly 5:4, and a success the same size as
+ * the failure it replaces.
  */
 const STYLE = `
 body { display: flex; align-items: center; justify-content: center;
        min-height: 100vh; padding: 24px; }
 .wrap { width: 100%; max-width: 460px; text-align: center; }
-.card { padding: 48px 36px; }
-.label { margin: 0 0 6px; font-size: 15px; font-weight: 500; color: var(--muted-foreground); }
-h1 { margin: 0 0 18px; }
-.detail { margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted-foreground); }
+.card { padding: 48px 36px; min-height: 360px;
+        display: flex; flex-direction: column; justify-content: center; }
+h1 { margin: 0 0 18px; text-wrap: balance; }
+.detail { margin: 0; font-size: 15px; line-height: 1.6; color: var(--muted-foreground); text-wrap: balance; }
+.detail + .detail { margin-top: 12px; }
 .icon { display: block; margin: 0 auto 18px; color: var(--accent-brand); }
-.err h1 { color: var(--destructive); }
+.icon.alert { color: var(--destructive); }
 `.trim();
 
 /**
- * The success mark, above the label.
+ * The success mark, above the heading.
  *
  * lucide's `check`, in `--accent-brand` - which is what "accent for positive"
  * means when the positive thing is a connection that now works. It carries no
@@ -69,6 +84,21 @@ const ICON =
   'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M20 6 9 17l-5-5"/></svg>';
+
+/**
+ * The failure mark, in the same place.
+ *
+ * lucide's `circle-alert`, in `--destructive`. The colour sits on the mark and
+ * not on the heading, the way the check carries a success, so the heading reads
+ * in the text colour either way and a glance at the mark says which page this
+ * is. The web app's claim and consent screens use the same glyph.
+ */
+const ALERT =
+  '<svg class="icon alert" xmlns="http://www.w3.org/2000/svg" width="28" height="28" ' +
+  'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/>' +
+  '<line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
 
 /**
  * Something went wrong, said to the person it went wrong for.
@@ -88,7 +118,7 @@ export function noticePage(message: string, status: number): Response {
   // Deliberately whole-text-escaped and then split on blank lines: these
   // messages carry a subject and sometimes a command, and neither is markup.
   const body =
-    `<h1>Not authorised</h1>` +
+    `${ALERT}\n<h1>Not authorised</h1>` +
     message
       .split('\n\n')
       .map((paragraph) => `<p class="detail">${escapeHtml(paragraph)}</p>`)
@@ -151,15 +181,14 @@ const FORM_STYLE = `
 `.trim();
 
 export function completionPage(page: CallbackPage): Response {
-  const { heading, label, detail, ok } = page;
+  const { heading, detail, ok } = page;
 
   // The tab strip truncates to a few characters, and the word that has to
   // survive that is the outcome — not the name of what was connected.
-  const title = label ?? heading;
+  const title = page.title ?? heading;
 
   const body =
-    `${ok ? `${ICON}\n` : ''}` +
-    `${label ? `<p class="label">${escapeHtml(label)}</p>\n` : ''}` +
+    `${ok ? ICON : ALERT}\n` +
     `<h1>${escapeHtml(heading)}</h1>` +
     `<p class="detail">${escapeHtml(detail)}</p>`;
 
