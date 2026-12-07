@@ -25,15 +25,14 @@ describe('the page a browser is handed', () => {
   test('says what happened, and what to do next', async () => {
     const body = await html(
       completionPage({
-        label: 'Connected',
-        heading: 'Google Drive',
+        title: 'Connected',
+        heading: 'Google Drive connected',
         detail: 'You can close this tab and return to the terminal.',
         ok: true,
       }),
     );
 
-    expect(body).toContain('Connected');
-    expect(body).toContain('Google Drive');
+    expect(body).toContain('<h1>Google Drive connected</h1>');
     expect(body).toContain('You can close this tab and return to the terminal.');
   });
 
@@ -41,13 +40,13 @@ describe('the page a browser is handed', () => {
     // The tab strip is a row of eight-character truncations; "Connected" is the
     // word that has to survive it, not the name of what was connected.
     const body = await html(
-      completionPage({ label: 'Connected', heading: 'Google Drive', detail: '.', ok: true }),
+      completionPage({ title: 'Connected', heading: 'Google Drive connected', detail: '.', ok: true }),
     );
 
     expect(body).toContain('<title>Connected</title>');
   });
 
-  test('falls back to the heading for the tab when there is no label', async () => {
+  test('falls back to the heading for the tab when there is no title', async () => {
     const body = await html(
       completionPage({ heading: 'Authorization failed', detail: '.', ok: false }),
     );
@@ -55,10 +54,16 @@ describe('the page a browser is handed', () => {
     expect(body).toContain('<title>Authorization failed</title>');
   });
 
-  test('omits the label line entirely rather than rendering an empty one', async () => {
-    const body = await html(completionPage({ heading: 'Connected', detail: '.', ok: true }));
+  test('is a mark, a heading and a line, with nothing between the mark and the heading', async () => {
+    // A small "Lanes" or "Connected" line used to sit under the mark, above the
+    // heading. Every Lanes sign-in page now reads the same way down the card,
+    // and the heading carries the whole outcome on its own.
+    for (const ok of [true, false]) {
+      const body = await html(completionPage({ heading: 'Signed in', detail: 'Go back.', ok }));
+      const card = body.slice(body.indexOf('<div class="card'), body.indexOf('<div class="footer"'));
 
-    expect(body).not.toContain('class="label"');
+      expect(card).toMatch(/^<div class="card[^"]*">\s*<svg class="icon[^"]*"[\s\S]*?<\/svg>\s*<h1>Signed in<\/h1><p class="detail">Go back\.<\/p>\s*<\/div>\s*$/);
+    }
   });
 });
 
@@ -106,15 +111,27 @@ describe('light and dark', () => {
     expect(body).not.toContain('#C2A373');
   });
 
+  test('the card has a floor, so a short page does not read as a strip', async () => {
+    // A mark, a heading and one line in a 460px card came out about 220px tall,
+    // twice as wide as it was high. The floor brings every page here to roughly
+    // 5:4, and the centring keeps what the card holds in its middle rather than
+    // bunched against the top edge.
+    const body = await html(completionPage({ heading: 'Connected', detail: '.', ok: true }));
+
+    expect(body).toMatch(/\.card \{[^}]*min-height: 360px;[^}]*justify-content: center;[^}]*\}/);
+  });
+
   test('a failure is never marked as a success', async () => {
-    // The check and the destructive heading are the only two things that
-    // distinguish the outcomes at a glance, so a failure carrying both would be
-    // worse than a failure carrying neither.
+    // The mark is what distinguishes the outcomes at a glance: the accent check
+    // for a success, the destructive alert for a failure, with the heading in
+    // the text colour either way. A failure carrying the check would be worse
+    // than one carrying no mark at all.
     const body = await html(
       completionPage({ heading: 'Authorization failed', detail: '.', ok: false }),
     );
 
     expect(body).toContain('err');
+    expect(body).toContain('class="icon alert"');
     expect(body).not.toContain('class="icon"');
   });
 
@@ -154,6 +171,7 @@ describe('a refusal, read by the person it happened to', () => {
     const body = await html(noticePage('nope', 400));
 
     expect(body).toContain('card surface err');
+    expect(body).toContain('class="icon alert"');
   });
 
   test('carries no script, so the policy stays narrow', () => {
@@ -182,7 +200,7 @@ describe('untrusted text', () => {
     // from its own YAML file. It is interpolated into HTML we serve on loopback.
     const body = await html(
       completionPage({
-        label: 'Connected',
+        title: 'Connected',
         heading: '<script>alert(1)</script>',
         detail: 'Tom & Jerry "quoted"',
         ok: true,

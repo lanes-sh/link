@@ -30,13 +30,13 @@ export function stateMatches(expected: string, received: string): boolean {
  * What the browser is left looking at, in the two shapes it comes in.
  *
  * The label is what the caller knows and this file cannot: which provider the
- * grant was for. Given one, the page names it under "Connected" the way the
- * invite page names the workspace; without one it says only that the flow
- * finished, which is what every path said before.
+ * grant was for. Given one, the heading names it ("Google Drive connected")
+ * while the tab keeps leading with the outcome; without one it says only that
+ * the flow finished, which is what every path said before.
  */
 export const connectedPage = (label?: string): Response =>
   completionPage({
-    ...(label ? { label: 'Connected', heading: label } : { heading: 'Connected' }),
+    ...(label ? { title: 'Connected', heading: `${label} connected` } : { heading: 'Connected' }),
     detail: 'You can close this tab and return to the terminal.',
     ok: true,
   });

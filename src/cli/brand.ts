@@ -86,7 +86,7 @@ export const TOKENS = `
   --card: #F0EFEC;
   --muted: #E2E1DD;
   --foreground: #171717;
-  --muted-foreground: #202329;
+  --muted-foreground: #57534E;
   --border: rgba(120,113,108,0.2);
   --accent-brand: #059669;
   --destructive: #A06060;
@@ -151,7 +151,7 @@ a { color: inherit; }
        border: 1px solid var(--border); }
 .btn:hover, .btn:focus-visible { color: var(--foreground); background: var(--muted); }
 
-.footer { margin: 40px 0 0; text-align: center; }
+.footer { margin: 24px 0 0; text-align: center; }
 .footer p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); opacity: 0.75; }
 .footer a { text-decoration: underline; }
 `.trim();
