@@ -70,12 +70,12 @@ function bodyContentType(mapper: readonly ParameterMapper[]): string {
  * form-encoded body can do with one — there is no standard spelling of nesting
  * here, and every API that accepts one accepts it as a string.
  */
-function encodeBody(body: Readonly<Record<string, unknown>>, contentType: string): string {
+function encodeBody(body: unknown, contentType: string): string {
   if (!contentType.startsWith(FORM_ENCODED)) return JSON.stringify(body);
 
   const form = new URLSearchParams();
 
-  for (const [key, value] of Object.entries(body)) {
+  for (const [key, value] of Object.entries(body as Readonly<Record<string, unknown>>)) {
     if (value === undefined || value === null) continue;
 
     if (Array.isArray(value)) {
@@ -227,7 +227,7 @@ export function createHttpConnector(options: HttpConnectorOptions): Connector {
       // declared once for the whole connector.
       for (const [key, value] of Object.entries(options.headers ?? {})) headers.set(key, value);
 
-      const body = collect(args, mapper, 'body');
+      const body = requestBody(args, mapper);
 
       for (const [key, value] of Object.entries(collect(args, mapper, 'query'))) {
         if (value === undefined) continue;
@@ -252,7 +252,7 @@ export function createHttpConnector(options: HttpConnectorOptions): Connector {
         if (value !== undefined) headers.set(key, String(value));
       }
 
-      const hasBody = Object.keys(body).length > 0;
+      const hasBody = body !== undefined;
       const contentType = bodyContentType(mapper);
       // Last, so it beats a connector-wide header. Which encoding an operation
       // uses is the document's to state, and a blanket `content-type` that
@@ -336,6 +336,27 @@ function buildPath(
     if (value === undefined) throw new Error(`Missing path parameter "${name}"`);
     return encodeURIComponent(String(value));
   });
+}
+
+/**
+ * The request body, or `undefined` when there is none.
+ *
+ * Usually the body is named properties gathered into one object, and no
+ * arguments for it means no body. `mcp-from-openapi` marks an entry `wholeBody`
+ * when the document's body cannot be flattened that way — an array, a
+ * primitive, an object declaring only `additionalProperties`, a `oneOf`/`anyOf`
+ * union — and then that one input *is* the body. Gathering it like the others
+ * sent `{"body": [...]}` to an operation expecting `[...]`.
+ */
+function requestBody(
+  args: Readonly<Record<string, unknown>>,
+  mapper: readonly ParameterMapper[],
+): unknown {
+  const whole = mapper.find((entry) => entry.type === 'body' && entry.wholeBody);
+  if (whole) return args[whole.inputKey];
+
+  const fields = collect(args, mapper, 'body');
+  return Object.keys(fields).length > 0 ? fields : undefined;
 }
 
 /** Pull the arguments belonging to one part of the request. */
