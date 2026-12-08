@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { capabilityIdForToolName, scopeResourceUri, toolNameFor, sanitizeSchema } from './index.ts';
+import { z } from 'zod';
+import { defineLocalProvider } from '#connectivity';
+import { ProviderRegistry } from '#registry';
+import {
+  capabilityIdForToolName,
+  scopeResourceUri,
+  toolNameFor,
+  sanitizeSchema,
+  type ProfileRuntime,
+} from './index.ts';
+import { resourceLinkRouter } from './routing.ts';
 
 /**
  * The wire mapping is where a capability id meets MCP's name grammar. It is
@@ -162,5 +172,44 @@ describe('routing a resource URI', () => {
 
   test('deeper paths keep their shape', () => {
     expect(scopeResourceUri('m://x/y/{id}/parts', scope)).toBe('m://x/personal/a/y/{id}/parts');
+  });
+});
+
+describe('routing a link a tool hands back', () => {
+  // No provider hands one back now — `src/providers/resource-links.test.ts`
+  // holds that — so nothing drives this end to end any more. It still runs on
+  // every tool result, and should a provider be allowed a link again, that link
+  // has to be one the client can read.
+  const provider = defineLocalProvider({
+    id: 'sample',
+    name: 'Sample',
+    version: '1.0.0',
+    description: 'one resource template',
+    configSchema: z.object({}),
+    connectionSchema: z.object({}),
+    capabilities: [
+      {
+        kind: 'resource',
+        name: 'doc',
+        description: 'a document',
+        uriTemplate: 'sample://doc/{slug}',
+        async read(uri) {
+          return { uri, text: 'x' };
+        },
+      },
+    ],
+  });
+
+  const registry = new ProviderRegistry();
+  registry.register(provider);
+  // The router reads the registry and nothing else of the runtime.
+  const route = resourceLinkRouter({ registry } as unknown as ProfileRuntime, 'sample.write', 'personal', 'sample.a');
+
+  test("a link to one of the provider's own resources gets the profile and connection", () => {
+    expect(route('sample://doc/one')).toBe('sample://doc/personal/a/one');
+  });
+
+  test('a link to anywhere else is left exactly as written', () => {
+    expect(route('https://example.com/widgets/1')).toBe('https://example.com/widgets/1');
   });
 });

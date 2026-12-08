@@ -49,7 +49,7 @@ describe('storing a file names a source rather than carrying it', () => {
     const stored = await harness.invoke('store', { source: { path } });
 
     expect(isToolResult(stored) && stored.isError).toBeFalsy();
-    expect(linksOf(stored)).toEqual(['lanes-assets://file/notes.txt']);
+    expect(textOf(stored)).toContain('"notes.txt"');
     expect((await harness.context.storage.list()).map((blob) => blob.key)).toEqual(['notes.txt']);
   });
 
@@ -178,8 +178,7 @@ describe('the key is the filename, so the listing is the whole index', () => {
     // A `resource_link` is a file to a client that fetches one: ChatGPT stops
     // and asks the owner to approve materialising it. #247 took that reasoning
     // through memory, tasks and entities and left assets alone — "a stored file
-    // is a file" — but it treated storing and listing the same way, and only one
-    // of them hands back a file the owner just chose.
+    // is a file" — and the listing is where that argument failed first.
     //
     // Asking what is in a directory offered a bulk transfer of everything in it,
     // one prompt covering every asset listed, and the contents of each crossing
@@ -197,16 +196,22 @@ describe('the key is the filename, so the listing is the whole index', () => {
     expect(idsOf(listed).sort()).toEqual(['invoice.pdf', 'notes.txt']);
   });
 
-  test('storing still hands back the file it stored', async () => {
-    // The half of #247's argument that survives: you just gave this one file to
-    // the endpoint, so handing one back is the honest answer, and it is one file
-    // you chose rather than every file you happen to own.
+  test('storing names the file and links nothing', async () => {
+    // The half of #247's argument that held out longest: you just gave the
+    // endpoint this one file, so handing it back is the honest answer. A client
+    // that fetches links took it, and the approval cost more than a click —
+    // ChatGPT sent the same store a second time, then copied back into the
+    // conversation the bytes it had just sent. Nor could a link carry anything
+    // `get` does not: a read is the text or a description, never the file.
     const harness = assets();
     const stored = await harness.invoke('store', {
       source: { path: await fileWith('notes.txt', 'x') },
     });
 
-    expect(linksOf(stored)).toEqual(['lanes-assets://file/notes.txt']);
+    expect(linksOf(stored)).toEqual([]);
+    // Named by the name `get` takes, which is how it is reached afterwards.
+    expect(textOf(stored)).toContain('"notes.txt"');
+    expect(textOf(await harness.invoke('get', { name: 'notes.txt' }))).toBe('x');
   });
 
   test('assets are addressable as resources', async () => {
