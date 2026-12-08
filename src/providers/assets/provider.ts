@@ -183,10 +183,13 @@ export const assetsProvider: ProviderDefinition = defineLocalProvider({
             //
             // #247 took this reasoning through memory, tasks and entities and
             // left assets alone, on the argument that a stored file is a file.
-            // That argument is about `store` — one file the owner just handed
-            // over — and it does not reach a listing of every file they own.
-            // The index is addressable either way: `lanes-assets://file/{name}`
-            // is still a resource, and `get` still returns the file.
+            // It failed here first, and then for `store` too: the one file the
+            // owner just handed over came back as a link to approve, the
+            // approval was followed by the same store a second time, and what
+            // it fetched was the bytes the caller had just sent. A read is text
+            // or a description, so a link carries nothing `get` does not. The
+            // files are addressable either way: `lanes-assets://file/{name}` is
+            // still a resource, and `get` still returns the file.
             //
             // `describeAsset` already leads with the name, which is the id `get`
             // takes, so the row needs nothing added to stay actionable.
@@ -277,6 +280,8 @@ export const assetsProvider: ProviderDefinition = defineLocalProvider({
         // the same annotation `gmail.send_message` records.
         context.audit.annotate({ asset: assetName, replaced, ...receiptFor(resolved), origin: resolved.origin });
 
+        // Named, not linked — see `list` above. The name is what `get` takes and
+        // what `{ "asset": "<name>" }` attaches.
         return {
           content: [
             {
@@ -284,11 +289,6 @@ export const assetsProvider: ProviderDefinition = defineLocalProvider({
               text:
                 `${replaced ? 'Replaced' : 'Stored'} "${assetName}" on ${context.connection.key} — ` +
                 `${contentType}, ${humanBytes(resolved.bytes.byteLength)}, sha256 ${resolved.sha256.slice(0, 12)}…`,
-            },
-            {
-              type: 'resource_link',
-              uri: `lanes-assets://file/${encodeURIComponent(assetName)}`,
-              name: assetName,
             },
           ],
         };

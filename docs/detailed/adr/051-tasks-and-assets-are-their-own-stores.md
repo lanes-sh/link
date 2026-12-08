@@ -76,6 +76,15 @@ back as text and a binary one comes back *described* — name, type, size, diges
 roughly 320,000 characters of base64; there is no reason to refuse that inbound and pay it
 outbound.
 
+> **Amended: a store names the file and hands back no link.** `assets.store` used to answer with a
+> resource link to what it had just stored, and `assets.list` with one per row until #277. A client
+> may treat a link in a tool result as a file to fetch, and ChatGPT does: it asked the owner to
+> approve each one, followed the approval with the same store a second time, and fetched back the
+> bytes it had just sent. By the rule above a read is text or a description, so the link carried
+> nothing `assets.get` does not. The name in the text is what `get` takes and what `{ "asset": … }`
+> attaches, and `lanes-assets://file/{name}` is still a resource for a client that reads them. See
+> `ToolResult` in `src/connectivity/capability.ts`.
+
 ### `tasks` is the built-in; Google Tasks is `google_tasks`
 
 The id was taken. `buildRegistry` registers the owner layer before looping over `PROVIDERS`, so an

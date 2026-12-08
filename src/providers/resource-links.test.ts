@@ -3,31 +3,36 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
- * A provider hands back a `resource_link` only for a file.
+ * No provider hands back a `resource_link`.
  *
  * A client may treat a link in a tool result as a file to fetch, and ChatGPT
  * does: it stops to ask the owner whether it may "materialise" the link, then
  * reads the address and keeps what comes back as a file. Memory, tasks and
  * entities each linked the record a call had just written or found, so saving a
- * note asked for that approval every time.
+ * note asked for that approval every time (#247). Assets linked every row of a
+ * listing, which made reading the index an approval to copy all of it (#277).
  *
- * A record is named by its id in the text, which is what its provider's `get`
- * takes. A link is for something that is a file — and for the one file the call
- * is about. Assets link from `store`, which hands back the file just given to
- * it, and no longer from `list`, which offered every file the owner has and made
- * reading the index an approval to copy all of them.
+ * Assets' `store` kept its link longest, on the argument that it hands back the
+ * one file the owner just gave it. It was also the prompt owners went on
+ * meeting: an agent reorganising memory or skills keeps a file beside the
+ * entries it writes, the approval was followed by the same store a second time,
+ * and what came back was the bytes the caller had just sent. A read is text or a
+ * description of the file, so the link carried nothing `get` does not.
+ *
+ * A record or a file is named in the text by what its provider's `get` takes,
+ * and stays a resource for a client that reads them. With nothing exempt, a
+ * link anywhere in a provider fails this — including one on the wrong
+ * capability of a provider that was allowed a link, which an allowance per file
+ * could not see (#282).
  *
  * Read off the source rather than by calling every tool, because the failure is
- * a handler written the old way and there is no list of handlers to call. The
- * list is checked in both directions, so it cannot outlive the provider it
- * names.
+ * a handler written the old way and there is no list of handlers to call.
  */
-const LINKS_A_FILE = ['assets/provider.ts'];
 
 /** Reads links back out of results for the provider tests, and hands none back. */
 const TEST_HARNESS = 'harness.ts';
 
-test('only a provider whose resources are files hands back a resource_link', async () => {
+test('no provider hands back a resource_link', async () => {
   const linking: string[] = [];
 
   for (const path of await readdir(import.meta.dir, { recursive: true })) {
@@ -37,5 +42,5 @@ test('only a provider whose resources are files hands back a resource_link', asy
     if (/type:\s*['"]resource_link['"]/.test(source)) linking.push(path);
   }
 
-  expect(linking.sort()).toEqual(LINKS_A_FILE);
+  expect(linking.sort()).toEqual([]);
 });
