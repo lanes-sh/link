@@ -280,19 +280,26 @@ describe('memory', () => {
   });
 });
 
-describe('a stored file is the one result handed back as a link', () => {
-  test('routed, so the address a client is handed is one it can read', async () => {
+describe('a stored file is named, not linked', () => {
+  test('no link comes back, and the file is still a resource at its routed address', async () => {
     const stored = await callTool('lanes_assets_store', {
       connection: 'lanes_assets.owner',
       source: { data: Buffer.from('the contents').toString('base64') },
       name: 'notes.txt',
     });
 
-    // The provider wrote `lanes-assets://file/notes.txt` and never learned
-    // which profile or connection it was serving.
-    expect(stored.links).toEqual(['lanes-assets://file/personal/owner/notes.txt']);
+    // A link is a file to a client that fetches one. ChatGPT asked the owner to
+    // approve fetching this one on every store, and what it fetched was the
+    // bytes it had just sent. The name is what `lanes_assets_get` takes.
+    expect(stored.isError).toBe(false);
+    expect(stored.links).toEqual([]);
+    expect(stored.text).toContain('"notes.txt"');
 
-    const read = await rpc(full.server.url, 'resources/read', { uri: stored.links[0]! });
+    // Still a resource for a client that reads them, under the profile and
+    // connection core puts into the address.
+    const read = await rpc(full.server.url, 'resources/read', {
+      uri: 'lanes-assets://file/personal/owner/notes.txt',
+    });
     const contents = (read.body['result'] as { contents?: Array<{ text?: string }> })?.contents ?? [];
     expect(contents[0]?.text).toBe('the contents');
   });
