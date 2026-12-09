@@ -10,7 +10,7 @@
         "@modelcontextprotocol/server": "2.4.0",
         "@rgrove/parse-xml": "5.2.0",
         "mcp-from-openapi": "2.11.0",
-        "nodemailer": "10.6.1",
+        "nodemailer": "10.6.2",
         "postal-mime": "4.2.1",
         "yaml": "2.9.1",
         "zod": "4.6.7",
@@ -96,7 +96,7 @@
 
     "mcp-from-openapi": ["mcp-from-openapi@2.11.0", "", { "dependencies": { "@apidevtools/json-schema-ref-parser": "^16.0.2", "openapi-spec": "^1.0.0", "yaml": "^2.9.0" }, "peerDependencies": { "zod": "^4.0.0" } }, "sha512-PWYjp0VdubmQQ/QQPZcxD8s+jjCAUMpEjHvXga1z8/MEEfSjkojkWyRqg1zou3Rf6tJn8C0tFSOworR+Eh4Wgw=="],
 
-    "nodemailer": ["nodemailer@10.6.1", "", {}, "sha512-d7kfFfS/tR4Aca+SBvRaQ+MXKNv7d2JiRe5TxaRcFT/kYMh4GGPnW9aKksTIEvyEbA7d/7HYWE4YPDEHxzJj/g=="],
+    "nodemailer": ["nodemailer@10.6.2", "", {}, "sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw=="],
 
     "openapi-spec": ["openapi-spec@1.0.0", "", {}, "sha512-RjEFRSisbIvtAuQica2bWfAf57aVcguD+EOC2jvdOmO29iDZEZmjRIsw4Y6qqo735lgczwdcMc1qKJ4oh5RTtA=="],
 
